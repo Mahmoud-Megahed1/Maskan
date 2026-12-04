@@ -1,19 +1,15 @@
-"""
-Maskan AI — Real Estate Price Valuation FastAPI Microservice
-Exposes:
-- GET  /health
-- POST /predict
-"""
-
 import json
+import math
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI
-from pydantic import BaseModel, Field
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 from src.location_mapper import resolve_location
 from src.train import engineer_inference_features
@@ -21,29 +17,54 @@ from src.train import engineer_inference_features
 BASE_DIR = Path(__file__).resolve().parent.parent
 ARTIFACTS_DIR = BASE_DIR / "artifacts"
 
-sale_model = joblib.load(ARTIFACTS_DIR / "sale_model.joblib")
-rent_model = joblib.load(ARTIFACTS_DIR / "rent_model.joblib")
+
+def _set_single_threaded(model: Any) -> Any:
+    if hasattr(model, "n_jobs"):
+        model.n_jobs = 1
+    if hasattr(model, "estimators_"):
+        for est in model.estimators_:
+            _set_single_threaded(est)
+    if hasattr(model, "steps"):
+        for _, step in model.steps:
+            _set_single_threaded(step)
+    return model
+
+
+sale_model = _set_single_threaded(joblib.load(ARTIFACTS_DIR / "sale_model.joblib"))
+rent_model = _set_single_threaded(joblib.load(ARTIFACTS_DIR / "rent_model.joblib"))
 metadata = json.loads((ARTIFACTS_DIR / "metadata.json").read_text(encoding="utf-8"))
 
-KNOWN_CITIES: set[str] = set(metadata["known_cities"])
-KNOWN_TOWNS: set[str] = set(metadata["known_towns"])
-KNOWN_DISTRICTS: set[str] = set(metadata["known_districts"])
-DISTRICT_COUNTS: dict[str, int] = metadata["district_counts"]
+KNOWN_CITIES: set[str] = {c for c in metadata["known_cities"] if c and c != "Unknown"}
+KNOWN_TOWNS: set[str] = {t for t in metadata["known_towns"] if t and t != "Unknown"}
+KNOWN_DISTRICTS: set[str] = {d for d in metadata["known_districts"] if d and d != "Unknown"}
+DISTRICT_COUNTS: dict[str, int] = {
+    k: v for k, v in metadata["district_counts"].items() if k and k != "Unknown"
+}
 
 FINISHING_FACTOR: dict[str, float] = {
     "core": 0.88,
+    "core & shell": 0.88,
+    "unfinished": 0.88,
     "semi": 0.94,
+    "semi-finished": 0.94,
     "lux": 1.00,
+    "super lux": 1.05,
     "ultra lux": 1.10,
 }
 
 CANONICAL_PROPERTY_TYPES = {
     "apartment": "Apartment",
+    "hotel apartment": "Apartment",
     "villa": "Villa",
+    "twin house": "Villa",
+    "palace": "Villa",
     "townhouse": "Townhouse",
     "duplex": "Duplex",
+    "ivilla": "Duplex",
     "chalet": "Chalet",
+    "cabin": "Chalet",
     "penthouse": "Penthouse",
+    "roof": "Penthouse",
     "studio": "Studio",
 }
 
@@ -54,17 +75,36 @@ app = FastAPI(
 )
 
 
+def _sanitize_json(obj: Any) -> Any:
+    if isinstance(obj, float):
+        return str(obj) if (math.isnan(obj) or math.isinf(obj)) else obj
+    if isinstance(obj, list):
+        return [_sanitize_json(x) for x in obj]
+    if isinstance(obj, tuple):
+        return [_sanitize_json(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _sanitize_json(v) for k, v in obj.items()}
+    return obj
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": _sanitize_json(exc.errors())})
+
+
 class ValuationRequest(BaseModel):
-    city: str = Field(..., min_length=1, examples=["Cairo"])
-    district: str = Field(..., min_length=1, examples=["New Cairo - El Lotus"])
-    property_type: str = Field(..., examples=["Apartment"])
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    city: str = Field(..., min_length=1, max_length=120, examples=["Cairo"])
+    district: str = Field(..., min_length=1, max_length=120, examples=["New Cairo - El Lotus"])
+    property_type: str = Field(..., min_length=1, max_length=120, examples=["Apartment"])
     listing_type: Literal["sale", "rent"] = Field(..., examples=["sale"])
-    area: float = Field(..., gt=10, le=5000, examples=[180.0])
+    area: float = Field(..., gt=10, le=5000, allow_inf_nan=False, examples=[180.0])
     bedrooms: int = Field(..., ge=0, le=30, examples=[3])
     bathrooms: int = Field(..., ge=0, le=30, examples=[2])
-    finishing: str = Field(default="Lux", examples=["Lux"])
-    asking_price: float = Field(..., gt=0, examples=[7500000.0])
-    amenities: list[str] = Field(default_factory=list, examples=[["Elevator", "Security", "Parking"]])
+    finishing: str = Field(default="Lux", min_length=1, max_length=120, examples=["Lux"])
+    asking_price: float = Field(..., gt=0, allow_inf_nan=False, examples=[7500000.0])
+    amenities: list[str] = Field(default_factory=list, max_length=50, examples=[["Elevator", "Security", "Parking"]])
 
 
 class ValuationResponse(BaseModel):
@@ -86,6 +126,10 @@ def health_check() -> dict:
     }
 
 
+def _has_any(blob: str, keywords: tuple[str, ...]) -> int:
+    return int(any(kw in blob for kw in keywords))
+
+
 @app.post("/predict", response_model=ValuationResponse)
 def predict_price(req: ValuationRequest) -> ValuationResponse:
     loc = resolve_location(
@@ -97,14 +141,14 @@ def predict_price(req: ValuationRequest) -> ValuationResponse:
     )
 
     prop_type = CANONICAL_PROPERTY_TYPES.get(req.property_type.strip().lower(), "Apartment")
-    amen_lower = {a.strip().lower() for a in req.amenities}
+    amen_blob = " | ".join(a.strip().lower() for a in req.amenities if a and a.strip())
 
-    has_pool = int("swimming pool" in amen_lower or "pool" in amen_lower)
-    has_gym = int("gym" in amen_lower)
-    has_security = int("security" in amen_lower)
-    has_parking = int("parking" in amen_lower)
-    has_garden = int("garden" in amen_lower)
-    has_elevator = int("elevator" in amen_lower)
+    has_pool = _has_any(amen_blob, ("pool", "سباح"))
+    has_gym = _has_any(amen_blob, ("gym", "جيم", "صالة رياض"))
+    has_security = _has_any(amen_blob, ("security", "أمن", "حراس"))
+    has_parking = _has_any(amen_blob, ("parking", "موقف", "جراج"))
+    has_garden = _has_any(amen_blob, ("garden", "حديق"))
+    has_elevator = _has_any(amen_blob, ("elevator", "lobby", "مصعد", "أسانسير"))
     amenity_count = has_pool + has_gym + has_security + has_parking + has_garden + has_elevator
 
     row = pd.DataFrame([{
