@@ -1,5 +1,5 @@
-import React from 'react';
-import { KeyboardTypeOptions, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useState } from 'react';
+import { KeyboardTypeOptions, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius } from '../theme';
 import { IconName } from '../icons';
@@ -27,6 +27,8 @@ export default function Field({
   multiline,
   autoCapitalize = 'none',
 }: Props) {
+  const [hidden, setHidden] = useState(true);
+
   return (
     <View style={{ marginBottom: 14 }}>
       {label ? <Text style={s.label}>{label}</Text> : null}
@@ -37,7 +39,7 @@ export default function Field({
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={colors.muted}
-          secureTextEntry={secure}
+          secureTextEntry={secure ? hidden : false}
           keyboardType={keyboardType}
           multiline={multiline}
           autoCapitalize={autoCapitalize}
@@ -45,6 +47,11 @@ export default function Field({
           textAlignVertical={multiline ? 'top' : 'center'}
           style={[s.input, multiline && { height: '100%' }]}
         />
+        {secure && (
+          <TouchableOpacity onPress={() => setHidden((v) => !v)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ marginLeft: 8 }}>
+            <Ionicons name={hidden ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.muted} />
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );

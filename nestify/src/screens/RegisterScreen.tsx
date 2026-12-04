@@ -15,12 +15,14 @@ export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const submit = async () => {
-    if (!name.trim() || !email.trim() || !password) return setError('Fill in all the fields');
+    if (!name.trim() || !email.trim() || !password || !confirmPassword) return setError('Fill in all the fields');
     if (password.length < 6) return setError('Password must be at least 6 characters');
+    if (password !== confirmPassword) return setError('Passwords do not match');
     setError('');
     setLoading(true);
     try {
@@ -47,6 +49,7 @@ export default function RegisterScreen() {
             <Field label="Full name" icon="person-outline" value={name} onChangeText={setName} placeholder="Your name" autoCapitalize="words" />
             <Field label="Email" icon="mail-outline" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" />
             <Field label="Password" icon="lock-closed-outline" value={password} onChangeText={setPassword} placeholder="At least 6 characters" secure />
+            <Field label="Confirm password" icon="lock-closed-outline" value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Re-enter your password" secure />
           </View>
           {error ? <Text style={s.error}>{error}</Text> : null}
           <Button title="Create account" onPress={submit} loading={loading} style={{ marginTop: 8 }} />
