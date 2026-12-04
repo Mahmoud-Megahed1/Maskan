@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Property, SearchFilters } from './types';
 
@@ -49,12 +49,19 @@ export async function pickImages(multiple: boolean): Promise<string[]> {
     Alert.alert('Permission required', 'Please allow photo library access in settings to upload images.');
     return [];
   }
-  const res = await ImagePicker.launchImageLibraryAsync({
+  const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
     allowsMultipleSelection: multiple,
     selectionLimit: multiple ? 10 : 1,
     quality: 0.8,
-  });
+    legacy: Platform.OS === 'android',
+  };
+  let res: ImagePicker.ImagePickerResult;
+  try {
+    res = await ImagePicker.launchImageLibraryAsync(options);
+  } catch {
+    res = await ImagePicker.launchImageLibraryAsync({ ...options, legacy: true });
+  }
   if (res.canceled) return [];
   return res.assets.map((a) => a.uri);
 }

@@ -60,6 +60,10 @@ export default function ChatScreen({ route }: Props) {
           <Loading />
         ) : error ? (
           <ErrorState message={errorMessage(error)} onRetry={() => refetch()} />
+        ) : messages.length === 0 ? (
+          <View style={{ flex: 1, padding: 16 }}>
+            <EmptyState icon="chatbubble-outline" title="No messages yet" subtitle="Send the first message." />
+          </View>
         ) : (
           <FlatList
             data={messages}
@@ -74,7 +78,6 @@ export default function ChatScreen({ route }: Props) {
                 </View>
               );
             }}
-            ListEmptyComponent={<View style={{ transform: [{ scaleY: -1 }], flex: 1 }}><EmptyState icon="chatbubble-outline" title="No messages yet" subtitle="Send the first message." /></View>}
             contentContainerStyle={{ padding: 16, flexGrow: 1 }}
           />
         )}
