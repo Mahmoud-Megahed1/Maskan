@@ -19,7 +19,7 @@ import {
  */
 export interface Api {
   login(email: string, password: string): Promise<AuthResult>;
-  register(name: string, email: string, password: string): Promise<AuthResult>;
+  register(name: string, email: string, password: string, confirmPassword: string): Promise<AuthResult>;
   updateProfile(data: { name: string; phone?: string; avatarUri?: string }): Promise<User>;
 
   getFeatured(): Promise<Property[]>;

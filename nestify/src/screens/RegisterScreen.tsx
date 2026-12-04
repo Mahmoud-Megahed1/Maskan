@@ -26,7 +26,7 @@ export default function RegisterScreen() {
     setError('');
     setLoading(true);
     try {
-      const { token, user } = await api.register(name.trim(), email.trim(), password);
+      const { token, user } = await api.register(name.trim(), email.trim(), password, confirmPassword);
       await setSession(token, user);
     } catch (e) {
       setError(errorMessage(e));

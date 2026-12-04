@@ -26,8 +26,11 @@ http.interceptors.response.use(
 
 export function errorMessage(e: unknown): string {
   if (axios.isAxiosError(e)) {
-    const serverMsg = (e.response?.data as { message?: string } | undefined)?.message;
-    if (serverMsg) return serverMsg;
+    const data = e.response?.data as { message?: string; errors?: Record<string, string[]>; title?: string } | undefined;
+    if (data?.message) return data.message;
+    const firstFieldError = data?.errors ? Object.values(data.errors).flat()[0] : undefined;
+    if (firstFieldError) return firstFieldError;
+    if (data?.title) return data.title;
     if (!e.response) return `Cannot reach the server (${API_ORIGIN}). Check SERVER_IP in src/config.ts.`;
     return e.message;
   }
@@ -79,8 +82,8 @@ export const realApi: Api = {
     const res = (await http.post('/auth/login', { email, password })).data;
     return { token: res.token, user: normUser(res.user) };
   },
-  register: async (name, email, password) => {
-    const res = (await http.post('/auth/register', { name, email, password })).data;
+  register: async (name, email, password, confirmPassword) => {
+    const res = (await http.post('/auth/register', { name, email, password, confirmPassword })).data;
     return { token: res.token, user: normUser(res.user) };
   },
 

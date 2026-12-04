@@ -40,7 +40,7 @@ Notification{ id, title, body, createdAt: ISO }
 | Method | Path | Body | Response |
 |---|---|---|---|
 | POST | `/auth/login` | `{ email, password }` | `{ token, user: User }` |
-| POST | `/auth/register` | `{ name, email, password }` | `{ token, user: User }` |
+| POST | `/auth/register` | `{ name, email, password, confirmPassword }` | `{ token, user: User }` |
 
 ## Profile
 

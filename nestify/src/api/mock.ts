@@ -136,8 +136,9 @@ export const mockApi: Api = {
     currentUser = { ...ME, email, name: name ? name.replace(/\b\w/g, (c) => c.toUpperCase()) : ME.name };
     return { token: 'mock-token', user: currentUser };
   },
-  register: async (name, email) => {
+  register: async (name, email, password, confirmPassword) => {
     await wait();
+    if (password !== confirmPassword) throw new Error('Passwords do not match');
     currentUser = { ...ME, name, email };
     return { token: 'mock-token', user: currentUser };
   },
