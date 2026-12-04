@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE, Region } from 'react-native-maps';
+import { Image, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import MapView, { Marker, PROVIDER_GOOGLE, Region, UrlTile } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -36,6 +36,8 @@ export default function MapScreen({ route, navigation }: Props) {
   const [text, setText] = useState(baseFilters?.query ?? '');
   const [submitted, setSubmitted] = useState(baseFilters?.query ?? '');
   const [selectedId, setSelectedId] = useState<string | null>(focusId ?? null);
+  const [mapMode, setMapMode] = useState<'streets' | 'satellite'>('streets');
+  const [mapReady, setMapReady] = useState(false);
 
   const initialRegion: Region = focusCoords && hasValidCoords(focusCoords.latitude, focusCoords.longitude)
     ? { latitude: focusCoords.latitude, longitude: focusCoords.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 }
@@ -116,10 +118,38 @@ export default function MapScreen({ route, navigation }: Props) {
           ref={mapRef}
           style={StyleSheet.absoluteFill}
           provider={PROVIDER_GOOGLE}
+          mapType="none"
           initialRegion={initialRegion}
+          onMapReady={() => setMapReady(true)}
           onPress={() => setSelectedId(null)}
           toolbarEnabled={false}
         >
+          {mapReady && mapMode === 'streets' ? (
+            <UrlTile
+              key="streets-tile"
+              urlTemplate="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
+              maximumZ={19}
+              flipY={false}
+              zIndex={0}
+            />
+          ) : mapReady ? (
+            <>
+              <UrlTile
+                key="sat-imagery-tile"
+                urlTemplate="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+                maximumZ={19}
+                flipY={false}
+                zIndex={0}
+              />
+              <UrlTile
+                key="sat-labels-tile"
+                urlTemplate="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+                maximumZ={19}
+                flipY={false}
+                zIndex={1}
+              />
+            </>
+          ) : null}
           {items.map((p) => (
             <Marker
               key={p.id}
@@ -132,6 +162,14 @@ export default function MapScreen({ route, navigation }: Props) {
             </Marker>
           ))}
         </MapView>
+
+        <TouchableOpacity
+          style={[s.locate, { bottom: selected ? 204 : 78 }]}
+          accessibilityLabel="Toggle satellite map"
+          onPress={() => setMapMode((m) => (m === 'streets' ? 'satellite' : 'streets'))}
+        >
+          <Ionicons name={mapMode === 'streets' ? 'earth' : 'map'} size={22} color={colors.primary} />
+        </TouchableOpacity>
 
         <TouchableOpacity style={[s.locate, { bottom: selected ? 150 : 24 }]} onPress={recenter}>
           <Ionicons name="locate" size={22} color={colors.primary} />
@@ -168,6 +206,18 @@ export default function MapScreen({ route, navigation }: Props) {
             >
               <Ionicons name={selected.isSaved ? 'heart' : 'heart-outline'} size={22} color={selected.isSaved ? colors.danger : colors.muted} />
             </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityLabel="Open in Google Maps"
+              onPress={() =>
+                void Linking.openURL(
+                  `https://www.google.com/maps/search/?api=1&query=${selected.latitude},${selected.longitude}`,
+                )
+              }
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={s.cardNav}
+            >
+              <Ionicons name="navigate-outline" size={20} color={colors.primary} />
+            </TouchableOpacity>
           </TouchableOpacity>
         )}
       </View>
@@ -202,4 +252,5 @@ const s = StyleSheet.create({
   cardLoc: { fontSize: 11, color: colors.muted, marginTop: 2 },
   cardPrice: { fontSize: 14, fontWeight: '800', color: colors.text, marginVertical: 6 },
   cardHeart: { position: 'absolute', top: 10, right: 12 },
+  cardNav: { position: 'absolute', bottom: 10, right: 12 },
 });
