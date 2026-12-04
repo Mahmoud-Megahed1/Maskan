@@ -1,3 +1,12 @@
+---
+title: Maskan AI Valuation
+emoji: 🏠
+colorFrom: green
+colorTo: blue
+sdk: docker
+app_port: 7860
+---
+
 # Maskan AI — Real Estate Price Valuation Service
 
 Egyptian Real Estate Price Valuation & Deal Rating microservice built with `scikit-learn` (`HistGradientBoostingRegressor`) and `FastAPI`.
