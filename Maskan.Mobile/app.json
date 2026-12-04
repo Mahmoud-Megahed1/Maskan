@@ -1,5 +1,6 @@
 {
   "expo": {
+    "owner": "mahmoudmegahed698",
     "name": "Maskan",
     "slug": "maskan",
     "version": "1.0.0",
@@ -8,13 +9,35 @@
     "android": {
       "package": "com.maskan.app",
       "config": {
-        "googleMaps": { "apiKey": "YOUR_GOOGLE_MAPS_API_KEY" }
-      }
+        "googleMaps": {
+          "apiKey": "YOUR_GOOGLE_MAPS_API_KEY"
+        }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-secure-store",
-      ["expo-image-picker", { "photosPermission": "Maskan needs access to your photos to upload images." }],
-      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
-    ]
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Maskan needs access to your photos to upload images."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "962f27a6-d14c-4088-852c-6de1038135fd"
+      }
+    }
   }
 }
