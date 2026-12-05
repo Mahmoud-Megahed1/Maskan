@@ -8,11 +8,6 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.maskan.app",
-      "config": {
-        "googleMaps": {
-          "apiKey": "YOUR_GOOGLE_MAPS_API_KEY"
-        }
-      },
       "permissions": [
         "android.permission.RECORD_AUDIO"
       ]
