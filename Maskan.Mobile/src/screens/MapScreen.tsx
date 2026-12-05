@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE, Region, UrlTile } from 'react-native-maps';
+import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -12,10 +12,11 @@ import { useToggleSave } from '../hooks';
 import { colors, radius, shadow } from '../theme';
 import { RootStackParamList } from '../navigation/types';
 import { priceLabel } from '../utils';
+import { buildLeafletMapHtml } from '../assets/leafletMapHtml';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Map'>;
 
-const CAIRO: Region = { latitude: 30.0444, longitude: 31.2357, latitudeDelta: 0.35, longitudeDelta: 0.35 };
+const CAIRO = { latitude: 30.0444, longitude: 31.2357 };
 
 const hasValidCoords = (lat: number, lng: number) =>
   Number.isFinite(lat) &&
@@ -28,7 +29,7 @@ const hasValidCoords = (lat: number, lng: number) =>
 
 export default function MapScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const mapRef = useRef<MapView>(null);
+  const webRef = useRef<WebView>(null);
   const toggle = useToggleSave();
   const baseFilters = route.params?.filters;
   const focusId = route.params?.focusId;
@@ -39,9 +40,16 @@ export default function MapScreen({ route, navigation }: Props) {
   const [mapMode, setMapMode] = useState<'streets' | 'satellite'>('streets');
   const [mapReady, setMapReady] = useState(false);
 
-  const initialRegion: Region = focusCoords && hasValidCoords(focusCoords.latitude, focusCoords.longitude)
-    ? { latitude: focusCoords.latitude, longitude: focusCoords.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 }
-    : CAIRO;
+  const hasFocus = Boolean(focusCoords && hasValidCoords(focusCoords.latitude, focusCoords.longitude));
+  const mapHtml = useMemo(
+    () =>
+      buildLeafletMapHtml(
+        hasFocus && focusCoords ? focusCoords.latitude : CAIRO.latitude,
+        hasFocus && focusCoords ? focusCoords.longitude : CAIRO.longitude,
+        hasFocus ? 14 : 10,
+      ),
+    [],
+  );
 
   const filters = useMemo(
     () => ({ ...baseFilters, query: submitted.trim() || undefined, pageSize: 50 }),
@@ -59,21 +67,43 @@ export default function MapScreen({ route, navigation }: Props) {
   const selected = items.find((p) => p.id === selectedId) ?? null;
 
   useEffect(() => {
+    if (!mapReady) return;
+    const payload = items.map((p) => ({ id: p.id, latitude: p.latitude, longitude: p.longitude }));
+    const script = `window.__maskanUpdateMarkers && window.__maskanUpdateMarkers(${JSON.stringify(payload)}, ${JSON.stringify(selectedId)}); true;`;
+    webRef.current?.injectJavaScript(script);
+  }, [mapReady, items, selectedId]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    webRef.current?.injectJavaScript(`window.__maskanSetMode && window.__maskanSetMode(${JSON.stringify(mapMode)}); true;`);
+  }, [mapReady, mapMode]);
+
+  useEffect(() => {
+    if (!mapReady) return;
     if (focusCoords && hasValidCoords(focusCoords.latitude, focusCoords.longitude)) {
-      mapRef.current?.animateToRegion(
-        { latitude: focusCoords.latitude, longitude: focusCoords.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 },
-        400,
+      webRef.current?.injectJavaScript(
+        `window.__maskanSetView && window.__maskanSetView(${focusCoords.latitude}, ${focusCoords.longitude}, 14); true;`,
       );
     }
-  }, [focusCoords]);
+  }, [mapReady, focusCoords]);
+
+  useEffect(() => {
+    if (!mapReady || !submitted.trim() || items.length === 0) return;
+    webRef.current?.injectJavaScript(
+      `window.__maskanSetView && window.__maskanSetView(${items[0].latitude}, ${items[0].longitude}, 12); true;`,
+    );
+  }, [mapReady, submitted, items]);
 
   const recenter = () => {
+    if (!mapReady) return;
     const target = selected
-      ? { latitude: selected.latitude, longitude: selected.longitude, latitudeDelta: 0.08, longitudeDelta: 0.08 }
+      ? { lat: selected.latitude, lng: selected.longitude, zoom: 14 }
       : items.length > 0
-        ? { latitude: items[0].latitude, longitude: items[0].longitude, latitudeDelta: 0.25, longitudeDelta: 0.25 }
-        : CAIRO;
-    mapRef.current?.animateToRegion(target, 500);
+        ? { lat: items[0].latitude, lng: items[0].longitude, zoom: 11 }
+        : { lat: CAIRO.latitude, lng: CAIRO.longitude, zoom: 10 };
+    webRef.current?.injectJavaScript(
+      `window.__maskanSetView && window.__maskanSetView(${target.lat}, ${target.lng}, ${target.zoom}); true;`,
+    );
   };
 
   return (
@@ -114,54 +144,30 @@ export default function MapScreen({ route, navigation }: Props) {
       ) : null}
 
       <View style={{ flex: 1 }}>
-        <MapView
-          ref={mapRef}
+        <WebView
+          ref={webRef}
+          originWhitelist={['*']}
+          source={{ html: mapHtml }}
           style={StyleSheet.absoluteFill}
-          provider={PROVIDER_GOOGLE}
-          mapType="none"
-          initialRegion={initialRegion}
-          onMapReady={() => setMapReady(true)}
-          onPress={() => setSelectedId(null)}
-          toolbarEnabled={false}
-        >
-          {mapReady && mapMode === 'streets' ? (
-            <UrlTile
-              key="streets-tile"
-              urlTemplate="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
-              maximumZ={19}
-              flipY={false}
-              zIndex={0}
-            />
-          ) : mapReady ? (
-            <>
-              <UrlTile
-                key="sat-imagery-tile"
-                urlTemplate="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-                maximumZ={19}
-                flipY={false}
-                zIndex={0}
-              />
-              <UrlTile
-                key="sat-labels-tile"
-                urlTemplate="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
-                maximumZ={19}
-                flipY={false}
-                zIndex={1}
-              />
-            </>
-          ) : null}
-          {items.map((p) => (
-            <Marker
-              key={p.id}
-              coordinate={{ latitude: p.latitude, longitude: p.longitude }}
-              onPress={() => setSelectedId(p.id)}
-            >
-              <View style={[s.pin, p.id === selectedId && { backgroundColor: colors.primaryDark, transform: [{ scale: 1.15 }] }]}>
-                <Ionicons name="home" size={16} color={colors.white} />
-              </View>
-            </Marker>
-          ))}
-        </MapView>
+          javaScriptEnabled
+          domStorageEnabled
+          mixedContentMode="compatibility"
+          overScrollMode="never"
+          onLoadEnd={() => setMapReady(true)}
+          onMessage={(event) => {
+            try {
+              const msg = JSON.parse(event.nativeEvent.data) as { type?: string; id?: string };
+              if (msg.type === 'ready') {
+                setMapReady(true);
+              } else if (msg.type === 'select' && msg.id) {
+                setSelectedId(msg.id);
+              } else if (msg.type === 'clear') {
+                setSelectedId(null);
+              }
+            } catch {
+            }
+          }}
+        />
 
         <TouchableOpacity
           style={[s.locate, { bottom: selected ? 204 : 78 }]}
@@ -244,7 +250,6 @@ const s = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 14, color: colors.text, padding: 0 },
   errBanner: { marginHorizontal: 16, marginBottom: 8, padding: 10, borderRadius: radius.sm, backgroundColor: '#FEE2E2' },
   errText: { color: colors.danger, fontSize: 12, fontWeight: '600' },
-  pin: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.white },
   locate: { position: 'absolute', right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   card: { position: 'absolute', left: 16, right: 16, bottom: 0, flexDirection: 'row', padding: 10, borderRadius: radius.lg, backgroundColor: colors.white, ...shadow.card },
   cardImg: { width: 92, height: 92, borderRadius: radius.md, backgroundColor: colors.surface },
