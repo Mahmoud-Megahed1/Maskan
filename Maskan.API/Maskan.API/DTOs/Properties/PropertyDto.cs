@@ -12,6 +12,7 @@
         public int Beds { get; set; }
         public int Baths { get; set; }
         public decimal Area { get; set; }
+        public string Finishing { get; set; } = "Lux";
         public string Description { get; set; } = string.Empty;
         public List<string> Amenities { get; set; } = new List<string>();
         public List<string> Images { get; set; } = new List<string>();

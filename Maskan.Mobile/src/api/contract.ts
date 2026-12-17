@@ -2,6 +2,7 @@ import {
   AppNotification,
   AuthResult,
   ChatSummary,
+  CityOption,
   Message,
   NewListing,
   Property,
@@ -44,4 +45,5 @@ export interface Api {
 
   getNotifications(): Promise<AppNotification[]>;
   markNotificationsRead(): Promise<void>;
+  getLocations(): Promise<CityOption[]>;
 }

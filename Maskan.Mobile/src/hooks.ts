@@ -1,8 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
-import { QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from './api';
-import { Property, PropertyPage } from './types';
+import { FALLBACK_CITIES } from './data/locations';
+import { CityOption, Property, PropertyPage } from './types';
+
+export function useLocations() {
+  return useQuery<CityOption[]>({
+    queryKey: ['locations'],
+    queryFn: () => api.getLocations(),
+    initialData: FALLBACK_CITIES,
+    staleTime: 1000 * 60 * 30,
+  });
+}
 
 export function useDebounced<T>(value: T, delay = 400): T {
   const [v, setV] = useState(value);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useRoute } from '@react-navigation/native';
@@ -6,13 +6,26 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Screen } from '../components/Common';
 import Header from '../components/Header';
 import Field from '../components/Field';
+import SelectField from '../components/SelectField';
+import StepperField from '../components/StepperField';
+import LocationPickerModal from '../components/LocationPickerModal';
 import Chip from '../components/Chip';
 import Button from '../components/Button';
 import { api, errorMessage } from '../api';
-import { invalidatePropertyQueries } from '../hooks';
+import { getDefaultCoordsForLocation, matchCityAndDistrict } from '../data/locations';
+import { invalidatePropertyQueries, useLocations } from '../hooks';
 import { colors, radius } from '../theme';
 import { RootStackParamList, useNav } from '../navigation/types';
-import { AMENITIES, ListingType, PROPERTY_TYPES, PropertyCategory, PropertyType, ValuationResult } from '../types';
+import {
+  AMENITIES,
+  FINISHING_OPTIONS,
+  FinishingType,
+  ListingType,
+  PROPERTY_TYPES,
+  PropertyCategory,
+  PropertyType,
+  ValuationResult,
+} from '../types';
 import { formatEGP, pickImages } from '../utils';
 
 const CATEGORIES: { value: PropertyCategory; label: string }[] = [
@@ -27,44 +40,100 @@ export default function AddListingScreen() {
   const existing = route.params?.property;
   const isEdit = Boolean(existing);
   const qc = useQueryClient();
+  const { data: cities } = useLocations();
+
+  const initialLoc = useMemo(
+    () => matchCityAndDistrict(cities, existing?.location),
+    // Only compute once on mount from existing property
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const initialCoords = useMemo(
+    () =>
+      existing
+        ? { latitude: existing.latitude, longitude: existing.longitude }
+        : getDefaultCoordsForLocation(initialLoc.cityName, initialLoc.districtName),
+    [existing, initialLoc],
+  );
 
   const [title, setTitle] = useState(existing?.title ?? '');
   const [listingType, setListingType] = useState<ListingType>(existing?.listingType ?? 'sale');
   const [category, setCategory] = useState<PropertyCategory>(existing?.category ?? 'residential');
   const [type, setType] = useState<PropertyType>(existing?.type ?? 'Apartment');
-  const [location, setLocation] = useState(existing?.location ?? '');
+  const [finishing, setFinishing] = useState<FinishingType>(existing?.finishing ?? 'Lux');
+  const [city, setCity] = useState(initialLoc.cityName);
+  const [district, setDistrict] = useState(initialLoc.districtName);
   const [price, setPrice] = useState(existing ? String(existing.price) : '');
-  const [beds, setBeds] = useState(existing ? String(existing.beds) : '');
-  const [baths, setBaths] = useState(existing ? String(existing.baths) : '');
+  const [beds, setBeds] = useState(existing ? existing.beds : 3);
+  const [baths, setBaths] = useState(existing ? existing.baths : 2);
   const [area, setArea] = useState(existing ? String(existing.area) : '');
   const [description, setDescription] = useState(existing?.description ?? '');
-  const [lat, setLat] = useState(existing ? String(existing.latitude) : '30.0444');
-  const [lng, setLng] = useState(existing ? String(existing.longitude) : '31.2357');
+  const [coords, setCoords] = useState(initialCoords);
+  const [pinCustomized, setPinCustomized] = useState(isEdit);
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const [amenities, setAmenities] = useState<string[]>(existing?.amenities ?? []);
   const [images, setImages] = useState<string[]>(existing?.images ?? []);
   const [aiResult, setAiResult] = useState<ValuationResult | null>(null);
 
+  const cityOptions = useMemo(
+    () => cities.map((c) => ({ value: c.nameEn, label: c.nameEn, subtitle: c.nameAr })),
+    [cities],
+  );
+
+  const selectedCityObj = useMemo(() => cities.find((c) => c.nameEn === city) ?? cities[0], [cities, city]);
+
+  const districtOptions = useMemo(
+    () =>
+      (selectedCityObj?.districts ?? []).map((d) => ({
+        value: d.nameEn,
+        label: d.nameEn,
+        subtitle: d.nameAr,
+      })),
+    [selectedCityObj],
+  );
+
+  const selectedDistrictObj = useMemo(
+    () => selectedCityObj?.districts.find((d) => d.nameEn === district),
+    [selectedCityObj, district],
+  );
+
+  const handleSelectCity = (nextCity: string) => {
+    setCity(nextCity);
+    const foundCity = cities.find((c) => c.nameEn === nextCity);
+    const firstDist = foundCity?.districts[0]?.nameEn ?? '';
+    setDistrict(firstDist);
+    if (!pinCustomized) {
+      setCoords(getDefaultCoordsForLocation(nextCity, firstDist));
+    }
+  };
+
+  const handleSelectDistrict = (nextDistrict: string) => {
+    setDistrict(nextDistrict);
+    if (!pinCustomized) {
+      setCoords(getDefaultCoordsForLocation(city, nextDistrict));
+    }
+  };
+
   const numPrice = Number(price.replace(/,/g, ''));
   const numArea = Number(area.replace(/,/g, ''));
-  const numBeds = Number(beds || '0');
-  const numBaths = Number(baths || '0');
-  const numLat = lat.trim() === '' ? 30.0444 : Number(lat);
-  const numLng = lng.trim() === '' ? 31.2357 : Number(lng);
 
   const buildPayload = () => ({
     title: title.trim(),
     type,
     listingType,
     category,
-    location: location.trim(),
+    finishing,
+    location: `${district}, ${city}`,
+    districtId: selectedDistrictObj && selectedDistrictObj.id > 0 ? selectedDistrictObj.id : undefined,
     price: numPrice,
-    beds: numBeds,
-    baths: numBaths,
+    beds,
+    baths,
     area: numArea,
     description: description.trim(),
     amenities,
-    latitude: numLat,
-    longitude: numLng,
+    latitude: coords.latitude,
+    longitude: coords.longitude,
   });
 
   const save = useMutation({
@@ -82,9 +151,6 @@ export default function AddListingScreen() {
 
   const estimate = useMutation({
     mutationFn: () => {
-      const locParts = location.split(',').map((x) => x.trim()).filter(Boolean);
-      const district = locParts[0] || 'New Cairo - El Lotus';
-      const city = locParts[1] || 'Cairo';
       const defaultAsking = listingType === 'rent' ? 25000 : 5000000;
       const safeAsking = Number.isFinite(numPrice) && numPrice >= 1 ? numPrice : defaultAsking;
       return api.estimatePrice({
@@ -93,9 +159,9 @@ export default function AddListingScreen() {
         propertyType: type,
         listingType,
         area: Math.min(Math.max(numArea || 120, 11), 5000),
-        bedrooms: Math.min(Math.max(Math.trunc(numBeds || 0), 0), 30),
-        bathrooms: Math.min(Math.max(Math.trunc(numBaths || 0), 0), 30),
-        finishing: 'Lux',
+        bedrooms: Math.min(Math.max(beds, 0), 30),
+        bathrooms: Math.min(Math.max(baths, 0), 30),
+        finishing,
         askingPrice: safeAsking,
         amenities,
       });
@@ -106,14 +172,13 @@ export default function AddListingScreen() {
 
   const submit = () => {
     const trimmedTitle = title.trim();
-    const trimmedLoc = location.trim();
     const trimmedDesc = description.trim();
 
     if (trimmedTitle.length < 5 || trimmedTitle.length > 150) {
       return Alert.alert('Invalid title', 'Title must be between 5 and 150 characters.');
     }
-    if (!trimmedLoc || trimmedLoc.length > 250) {
-      return Alert.alert('Invalid location', 'Enter a location up to 250 characters.');
+    if (!city || !district) {
+      return Alert.alert('Missing location', 'Please select a city and district.');
     }
     if (!Number.isFinite(numPrice) || numPrice < 1000 || numPrice > 1_000_000_000) {
       return Alert.alert('Invalid price', 'Enter a price between 1,000 and 1,000,000,000 EGP.');
@@ -121,20 +186,8 @@ export default function AddListingScreen() {
     if (!Number.isFinite(numArea) || numArea < 1 || numArea > 10000) {
       return Alert.alert('Invalid area', 'Enter an area between 1 and 10,000 m².');
     }
-    if (!Number.isInteger(numBeds) || numBeds < 0 || numBeds > 50) {
-      return Alert.alert('Invalid bedrooms', 'Beds must be a whole number between 0 and 50.');
-    }
-    if (!Number.isInteger(numBaths) || numBaths < 0 || numBaths > 20) {
-      return Alert.alert('Invalid bathrooms', 'Baths must be a whole number between 0 and 20.');
-    }
     if (trimmedDesc.length < 10 || trimmedDesc.length > 3000) {
       return Alert.alert('Invalid description', 'Description must be between 10 and 3,000 characters.');
-    }
-    if (!Number.isFinite(numLat) || numLat < -90 || numLat > 90) {
-      return Alert.alert('Invalid latitude', 'Latitude must be between -90 and 90.');
-    }
-    if (!Number.isFinite(numLng) || numLng < -180 || numLng > 180) {
-      return Alert.alert('Invalid longitude', 'Longitude must be between -180 and 180.');
     }
     save.mutate();
   };
@@ -146,7 +199,7 @@ export default function AddListingScreen() {
       <Header title={isEdit ? 'Edit Listing' : 'Add Listing'} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-          <Field label="Title" value={title} onChangeText={setTitle} placeholder="Luxury Apartment" autoCapitalize="words" />
+          <Field label="Title" value={title} onChangeText={setTitle} placeholder="Luxury Apartment in New Cairo" autoCapitalize="words" />
 
           <Text style={s.label}>Listing type</Text>
           <View style={s.row}>
@@ -168,13 +221,55 @@ export default function AddListingScreen() {
             ))}
           </View>
 
+          <Text style={[s.label, { marginTop: 14 }]}>Finishing</Text>
+          <View style={[s.row, { flexWrap: 'wrap' }]}>
+            {FINISHING_OPTIONS.map((f) => (
+              <Chip key={f} label={f} active={finishing === f} onPress={() => setFinishing(f)} />
+            ))}
+          </View>
+
           <View style={{ height: 14 }} />
-          <Field label="Location" icon="location-outline" value={location} onChangeText={setLocation} placeholder="El Lotus, New Cairo" autoCapitalize="words" />
-          <Field label={listingType === 'rent' ? 'Price per month (EGP)' : 'Price (EGP)'} value={price} onChangeText={setPrice} placeholder="7500000" keyboardType="numeric" />
+          <SelectField
+            label="City / Governorate"
+            icon="map-outline"
+            value={city}
+            options={cityOptions}
+            onSelect={handleSelectCity}
+            placeholder="Select City"
+            modalTitle="Select Governorate"
+          />
+          <SelectField
+            label="District / Compound"
+            icon="location-outline"
+            value={district}
+            options={districtOptions}
+            onSelect={handleSelectDistrict}
+            placeholder="Select District"
+            modalTitle="Select District or Compound"
+          />
+
           <View style={s.row}>
-            <View style={{ flex: 1 }}><Field label="Beds" value={beds} onChangeText={setBeds} keyboardType="numeric" placeholder="3" /></View>
-            <View style={{ flex: 1 }}><Field label="Baths" value={baths} onChangeText={setBaths} keyboardType="numeric" placeholder="2" /></View>
-            <View style={{ flex: 1 }}><Field label="Area m²" value={area} onChangeText={setArea} keyboardType="numeric" placeholder="180" /></View>
+            <View style={{ flex: 1 }}>
+              <StepperField label="Beds" value={beds} min={0} max={50} onChange={setBeds} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <StepperField label="Baths" value={baths} min={0} max={20} onChange={setBaths} />
+            </View>
+          </View>
+
+          <View style={s.row}>
+            <View style={{ flex: 1 }}>
+              <Field label="Area (m²)" value={area} onChangeText={setArea} keyboardType="numeric" placeholder="180" />
+            </View>
+            <View style={{ flex: 1.5 }}>
+              <Field
+                label={listingType === 'rent' ? 'Rent / month (EGP)' : 'Price (EGP)'}
+                value={price}
+                onChangeText={setPrice}
+                placeholder={listingType === 'rent' ? '25000' : '7500000'}
+                keyboardType="numeric"
+              />
+            </View>
           </View>
 
           <TouchableOpacity
@@ -212,11 +307,19 @@ export default function AddListingScreen() {
             ))}
           </View>
 
-          <View style={{ height: 14 }} />
-          <View style={s.row}>
-            <View style={{ flex: 1 }}><Field label="Latitude" value={lat} onChangeText={setLat} keyboardType="decimal-pad" /></View>
-            <View style={{ flex: 1 }}><Field label="Longitude" value={lng} onChangeText={setLng} keyboardType="decimal-pad" /></View>
-          </View>
+          <Text style={[s.label, { marginTop: 14 }]}>Map Pin Location</Text>
+          <TouchableOpacity style={s.mapCard} activeOpacity={0.85} onPress={() => setMapPickerOpen(true)}>
+            <View style={s.mapIcon}>
+              <Ionicons name="location" size={22} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.mapCardTitle}>{pinCustomized ? 'Custom Pin Selected' : `Default Pin: ${district}`}</Text>
+              <Text style={s.mapCardSub}>
+                {coords.latitude.toFixed(4)}, {coords.longitude.toFixed(4)} · Tap to adjust on map
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </TouchableOpacity>
 
           <View style={s.photosHeader}>
             <Text style={s.label}>Photos</Text>
@@ -251,6 +354,18 @@ export default function AddListingScreen() {
           <Button title={isEdit ? 'Save changes' : 'Publish listing'} onPress={submit} loading={save.isPending} style={{ marginTop: 24 }} />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <LocationPickerModal
+        visible={mapPickerOpen}
+        latitude={coords.latitude}
+        longitude={coords.longitude}
+        onClose={() => setMapPickerOpen(false)}
+        onConfirm={(next) => {
+          setCoords(next);
+          setPinCustomized(true);
+          setMapPickerOpen(false);
+        }}
+      />
     </Screen>
   );
 }
@@ -279,6 +394,27 @@ const s = StyleSheet.create({
   },
   aiTitle: { fontSize: 14, fontWeight: '800', color: colors.primary },
   aiSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  mapCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginBottom: 16,
+  },
+  mapIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mapCardTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
+  mapCardSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
   thumb: { width: 76, height: 76, borderRadius: radius.md, backgroundColor: colors.surface },
   photosHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   clearAll: { fontSize: 13, fontWeight: '600', color: colors.danger },

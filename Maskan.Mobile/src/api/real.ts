@@ -1,10 +1,11 @@
 import axios from 'axios';
 import { API_ORIGIN, BASE_URL } from '../config';
 import { useAuth } from '../store/auth';
-import { Agent, ChatSummary, Property, User } from '../types';
+import { Agent, ChatSummary, CityOption, Property, User } from '../types';
+import { FALLBACK_CITIES } from '../data/locations';
 import { Api } from './contract';
 
-export const http = axios.create({ baseURL: BASE_URL, timeout: 15000 });
+export const http = axios.create({ baseURL: BASE_URL, timeout: 45000 });
 
 http.interceptors.request.use((cfg) => {
   const token = useAuth.getState().token;
@@ -59,6 +60,8 @@ const buildListingForm = (data: Parameters<Api['createListing']>[0], imageUris: 
   form.append('type', data.type);
   form.append('listingType', data.listingType);
   if (data.category) form.append('category', data.category);
+  if (data.finishing) form.append('finishing', data.finishing);
+  if (data.districtId && data.districtId > 0) form.append('districtId', String(data.districtId));
   form.append('location', data.location);
   form.append('price', String(data.price));
   form.append('beds', String(data.beds));
@@ -145,5 +148,16 @@ export const realApi: Api = {
   getNotifications: async () => (await http.get('/notifications')).data,
   markNotificationsRead: async () => {
     await http.put('/notifications/read-all');
+  },
+  getLocations: async (): Promise<CityOption[]> => {
+    try {
+      const res = await http.get('/locations');
+      if (Array.isArray(res.data) && res.data.length > 0) {
+        return res.data as CityOption[];
+      }
+    } catch {
+      // Fallback gracefully if the hosted backend has not deployed /api/locations yet.
+    }
+    return FALLBACK_CITIES;
   },
 };

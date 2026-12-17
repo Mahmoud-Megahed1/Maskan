@@ -99,6 +99,7 @@ namespace Maskan.API.Services
                 Area = dto.Area,
                 Bedrooms = dto.Beds,
                 Bathrooms = dto.Baths,
+                Finishing = NormalizeFinishing(dto.Finishing),
                 Latitude = dto.Latitude,
                 Longitude = dto.Longitude,
                 DistrictId = district.DistrictId,
@@ -151,6 +152,7 @@ namespace Maskan.API.Services
             property.Area = dto.Area;
             property.Bedrooms = dto.Beds;
             property.Bathrooms = dto.Baths;
+            property.Finishing = NormalizeFinishing(dto.Finishing);
             property.Latitude = dto.Latitude;
             property.Longitude = dto.Longitude;
 
@@ -282,6 +284,17 @@ namespace Maskan.API.Services
             return removed;
         }
 
+        private static string NormalizeFinishing(string? finishing)
+        {
+            return (finishing ?? string.Empty).Trim().ToLowerInvariant() switch
+            {
+                "core" or "core & shell" or "unfinished" => "Core",
+                "semi" or "semi-finished" => "Semi",
+                "ultra lux" => "Ultra Lux",
+                _ => "Lux",
+            };
+        }
+
         private static string NormalizeImagePath(string url)
             => Uri.TryCreate(url.Trim(), UriKind.Absolute, out var abs) ? abs.AbsolutePath : url.Trim();
 
@@ -358,6 +371,7 @@ namespace Maskan.API.Services
             Beds = p.Bedrooms,
             Baths = p.Bathrooms,
             Area = p.Area,
+            Finishing = string.IsNullOrWhiteSpace(p.Finishing) ? "Lux" : p.Finishing,
             Description = p.Description,
             Amenities = p.PropertyAmenities.Where(pa => pa.Amenity != null).Select(pa => pa.Amenity.NameEn).ToList(),
             Images = p.PropertyImages.OrderByDescending(i => i.IsPrimary).Select(i => i.FileName).ToList(),

@@ -34,6 +34,9 @@ namespace Maskan.API.DTOs.Properties
         [Range(0, 20, ErrorMessage = "Invalid bathrooms count.")]
         public int Baths { get; set; }
 
+        [MaxLength(50, ErrorMessage = "Finishing cannot exceed 50 characters.")]
+        public string Finishing { get; set; } = "Lux";
+
         [Required(ErrorMessage = "Description is required.")]
         [StringLength(3000, MinimumLength = 10, ErrorMessage = "Description must be between 10 and 3,000 characters.")]
         public string Description { get; set; } = string.Empty;

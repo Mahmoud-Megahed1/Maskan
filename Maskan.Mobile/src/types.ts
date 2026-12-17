@@ -31,6 +31,20 @@ export interface Agent {
 
 export type DealRating = 'good' | 'fair' | 'bad';
 export type FinishingType = 'Core' | 'Semi' | 'Lux' | 'Ultra Lux';
+export const FINISHING_OPTIONS: FinishingType[] = ['Core', 'Semi', 'Lux', 'Ultra Lux'];
+
+export interface DistrictOption {
+  id: number;
+  nameEn: string;
+  nameAr?: string;
+}
+
+export interface CityOption {
+  id: number;
+  nameEn: string;
+  nameAr?: string;
+  districts: DistrictOption[];
+}
 
 export interface Property {
   id: string;
@@ -43,6 +57,7 @@ export interface Property {
   beds: number;
   baths: number;
   area: number;
+  finishing?: FinishingType;
   description: string;
   amenities: string[];
   images: string[];
@@ -85,6 +100,8 @@ export interface NewListing {
   beds: number;
   baths: number;
   area: number;
+  finishing?: FinishingType;
+  districtId?: number;
   description: string;
   amenities: string[];
   latitude: number;

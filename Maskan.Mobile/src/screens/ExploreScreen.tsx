@@ -4,21 +4,29 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { Screen } from '../components/Common';
 import Header from '../components/Header';
+import SelectField from '../components/SelectField';
 import Chip from '../components/Chip';
 import Button from '../components/Button';
 import RangeSlider from '../components/RangeSlider';
 import { api } from '../api';
-import { useDebounced } from '../hooks';
+import { useDebounced, useLocations } from '../hooks';
 import { colors, radius } from '../theme';
 import { useNav } from '../navigation/types';
 import { IconName } from '../icons';
-import { ListingType, PROPERTY_TYPES, PropertyType, SearchFilters } from '../types';
+import { ListingType, PROPERTY_TYPES, PropertyCategory, PropertyType, SearchFilters } from '../types';
 import { formatEGP } from '../utils';
 
 const PRICE_PRESETS: Record<ListingType, { min: number; max: number; step: number; initial: [number, number] }> = {
-  sale: { min: 0, max: 20_000_000, step: 250_000, initial: [0, 20_000_000] },
+  sale: { min: 0, max: 50_000_000, step: 500_000, initial: [0, 50_000_000] },
   rent: { min: 0, max: 200_000, step: 2_500, initial: [0, 200_000] },
 };
+
+const CATEGORIES: { value?: PropertyCategory; label: string }[] = [
+  { value: undefined, label: 'All' },
+  { value: 'residential', label: 'Residential' },
+  { value: 'new_projects', label: 'New Projects' },
+  { value: 'commercial', label: 'Commercial' },
+];
 
 const TYPE_ICONS: Record<string, IconName> = {
   Apartment: 'business-outline',
@@ -32,29 +40,57 @@ const TYPE_ICONS: Record<string, IconName> = {
 
 export default function ExploreScreen() {
   const nav = useNav();
+  const { data: cities } = useLocations();
   const [query, setQuery] = useState('');
+  const [selectedCity, setSelectedCity] = useState('');
+  const [selectedDistrict, setSelectedDistrict] = useState('');
   const [listingType, setListingType] = useState<ListingType>('sale');
+  const [category, setCategory] = useState<PropertyCategory | undefined>(undefined);
   const [propertyType, setPropertyType] = useState<PropertyType | undefined>(undefined);
   const [range, setRange] = useState<[number, number]>(PRICE_PRESETS.sale.initial);
   const [bedrooms, setBedrooms] = useState(0);
 
   const preset = PRICE_PRESETS[listingType];
 
+  const cityOptions = useMemo(
+    () => cities.map((c) => ({ value: c.nameEn, label: c.nameEn, subtitle: c.nameAr })),
+    [cities],
+  );
+
+  const districtOptions = useMemo(() => {
+    const targetCities = selectedCity ? cities.filter((c) => c.nameEn === selectedCity) : cities;
+    return targetCities.flatMap((c) =>
+      c.districts.map((d) => ({
+        value: d.nameEn,
+        label: d.nameEn,
+        subtitle: selectedCity ? d.nameAr : `${c.nameEn}${d.nameAr ? ` · ${d.nameAr}` : ''}`,
+      })),
+    );
+  }, [cities, selectedCity]);
+
+  const handleCitySelect = (nextCity: string) => {
+    setSelectedCity(nextCity);
+    setSelectedDistrict('');
+  };
+
   const switchListingType = (next: ListingType) => {
     setListingType(next);
     setRange(PRICE_PRESETS[next].initial);
   };
 
+  const effectiveQuery = query.trim() || selectedDistrict || selectedCity || undefined;
+
   const filters: SearchFilters = useMemo(
     () => ({
-      query: query.trim() || undefined,
+      query: effectiveQuery,
       listingType,
+      category,
       propertyType,
       minPrice: range[0] > preset.min ? range[0] : undefined,
       maxPrice: range[1] < preset.max ? range[1] : undefined,
       bedrooms: bedrooms || undefined,
     }),
-    [query, listingType, propertyType, range, preset, bedrooms],
+    [effectiveQuery, listingType, category, propertyType, range, preset, bedrooms],
   );
 
   const debounced = useDebounced(filters, 400);
@@ -72,7 +108,7 @@ export default function ExploreScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Cairo, Egypt"
+            placeholder="Search compound, keyword, or title..."
             placeholderTextColor={colors.muted}
             style={s.searchInput}
             returnKeyType="search"
@@ -85,9 +121,48 @@ export default function ExploreScreen() {
           ) : null}
         </View>
 
+        <View style={[s.row, { marginTop: 14 }]}>
+          <View style={{ flex: 1 }}>
+            <SelectField
+              label="City"
+              value={selectedCity}
+              options={cityOptions}
+              onSelect={handleCitySelect}
+              placeholder="All Cities"
+              allowClear
+              clearLabel="All Cities"
+              modalTitle="Filter by Governorate"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <SelectField
+              label="District"
+              value={selectedDistrict}
+              options={districtOptions}
+              onSelect={setSelectedDistrict}
+              placeholder="All Districts"
+              allowClear
+              clearLabel="All Districts"
+              modalTitle="Filter by District"
+            />
+          </View>
+        </View>
+
         <View style={s.row}>
           <Chip label="For Sale" icon="pricetag-outline" active={listingType === 'sale'} onPress={() => switchListingType('sale')} style={{ flex: 1 }} />
           <Chip label="For Rent" icon="key-outline" active={listingType === 'rent'} onPress={() => switchListingType('rent')} style={{ flex: 1 }} />
+        </View>
+
+        <Text style={s.section}>Category</Text>
+        <View style={[s.row, { flexWrap: 'wrap', marginTop: 0 }]}>
+          {CATEGORIES.map((c) => (
+            <Chip
+              key={c.label}
+              label={c.label}
+              active={category === c.value}
+              onPress={() => setCategory(c.value)}
+            />
+          ))}
         </View>
 
         <Text style={s.section}>Property Type</Text>
@@ -116,7 +191,7 @@ export default function ExploreScreen() {
         </Text>
 
         <Text style={s.section}>Bedrooms</Text>
-        <View style={s.row}>
+        <View style={[s.row, { flexWrap: 'wrap', marginTop: 0 }]}>
           {[0, 1, 2, 3, 4].map((n) => (
             <Chip key={n} label={n === 0 ? 'Any' : `${n}+`} active={bedrooms === n} onPress={() => setBedrooms(n)} style={{ paddingHorizontal: 18 }} />
           ))}
@@ -143,7 +218,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   searchInput: { flex: 1, fontSize: 14, color: colors.text, padding: 0 },
-  row: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  row: { flexDirection: 'row', gap: 10 },
   section: { fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 24, marginBottom: 10 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   typeBox: {

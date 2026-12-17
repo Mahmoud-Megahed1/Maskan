@@ -1,18 +1,28 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation } from '@tanstack/react-query';
 import { Screen } from '../components/Common';
 import Header from '../components/Header';
 import Field from '../components/Field';
+import SelectField from '../components/SelectField';
+import StepperField from '../components/StepperField';
 import Chip from '../components/Chip';
 import Button from '../components/Button';
 import { api, errorMessage } from '../api';
+import { useLocations } from '../hooks';
 import { colors, radius } from '../theme';
-import { AMENITIES, DealRating, FinishingType, ListingType, PROPERTY_TYPES, PropertyType, ValuationResult } from '../types';
+import {
+  AMENITIES,
+  DealRating,
+  FINISHING_OPTIONS,
+  FinishingType,
+  ListingType,
+  PROPERTY_TYPES,
+  PropertyType,
+  ValuationResult,
+} from '../types';
 import { formatEGP } from '../utils';
-
-const FINISHING_OPTIONS: FinishingType[] = ['Core', 'Semi', 'Lux', 'Ultra Lux'];
 
 const DEAL_META: Record<DealRating, { label: string; color: string; bg: string }> = {
   good: { label: 'Good Deal (Below Market)', color: colors.primary, bg: colors.primaryLight },
@@ -21,17 +31,40 @@ const DEAL_META: Record<DealRating, { label: string; color: string; bg: string }
 };
 
 export default function ValuationScreen() {
+  const { data: cities } = useLocations();
+
   const [city, setCity] = useState('Cairo');
   const [district, setDistrict] = useState('New Cairo - El Lotus');
   const [listingType, setListingType] = useState<ListingType>('sale');
   const [propertyType, setPropertyType] = useState<PropertyType>('Apartment');
   const [finishing, setFinishing] = useState<FinishingType>('Lux');
   const [area, setArea] = useState('180');
-  const [beds, setBeds] = useState('3');
-  const [baths, setBaths] = useState('2');
+  const [beds, setBeds] = useState(3);
+  const [baths, setBaths] = useState(2);
   const [askingPrice, setAskingPrice] = useState('7500000');
   const [amenities, setAmenities] = useState<string[]>(['Elevator', 'Security']);
   const [result, setResult] = useState<ValuationResult | null>(null);
+
+  const cityOptions = useMemo(
+    () => cities.map((c) => ({ value: c.nameEn, label: c.nameEn, subtitle: c.nameAr })),
+    [cities],
+  );
+
+  const districtOptions = useMemo(() => {
+    const found = cities.find((c) => c.nameEn === city) ?? cities[0];
+    return (found?.districts ?? []).map((d) => ({
+      value: d.nameEn,
+      label: d.nameEn,
+      subtitle: d.nameAr,
+    }));
+  }, [cities, city]);
+
+  const handleSelectCity = (nextCity: string) => {
+    setCity(nextCity);
+    setResult(null);
+    const found = cities.find((c) => c.nameEn === nextCity);
+    setDistrict(found?.districts[0]?.nameEn ?? '');
+  };
 
   const switchListingType = (next: ListingType) => {
     if (next === listingType) return;
@@ -46,19 +79,17 @@ export default function ValuationScreen() {
 
   const parsedArea = Number(area.replace(/,/g, ''));
   const parsedPrice = Number(askingPrice.replace(/,/g, ''));
-  const parsedBeds = Number(beds || '0');
-  const parsedBaths = Number(baths || '0');
 
   const run = useMutation({
     mutationFn: () =>
       api.estimatePrice({
-        city: city.trim() || 'Cairo',
-        district: district.trim() || 'New Cairo - El Lotus',
+        city,
+        district,
         propertyType,
         listingType,
         area: parsedArea,
-        bedrooms: parsedBeds,
-        bathrooms: parsedBaths,
+        bedrooms: beds,
+        bathrooms: baths,
         finishing,
         askingPrice: parsedPrice,
         amenities,
@@ -68,15 +99,9 @@ export default function ValuationScreen() {
   });
 
   const submit = () => {
-    if (!district.trim()) return Alert.alert('Missing district', 'Enter a district or neighborhood.');
+    if (!city || !district) return Alert.alert('Missing location', 'Please select a city and district.');
     if (!Number.isFinite(parsedArea) || parsedArea < 15 || parsedArea > 5000) {
       return Alert.alert('Invalid area', 'Area must be between 15 and 5,000 m².');
-    }
-    if (!Number.isInteger(parsedBeds) || parsedBeds < 0 || parsedBeds > 30) {
-      return Alert.alert('Invalid bedrooms', 'Bedrooms must be a whole number between 0 and 30.');
-    }
-    if (!Number.isInteger(parsedBaths) || parsedBaths < 0 || parsedBaths > 30) {
-      return Alert.alert('Invalid bathrooms', 'Bathrooms must be a whole number between 0 and 30.');
     }
     if (!Number.isFinite(parsedPrice) || parsedPrice < 1 || parsedPrice > 1_000_000_000) {
       return Alert.alert('Invalid asking price', 'Enter a valid asking price (1 to 1,000,000,000 EGP).');
@@ -104,10 +129,27 @@ export default function ValuationScreen() {
           </View>
 
           <View style={{ height: 14 }} />
-          <View style={s.row}>
-            <View style={{ flex: 1 }}><Field label="City" value={city} onChangeText={setCity} placeholder="Cairo" /></View>
-            <View style={{ flex: 1.4 }}><Field label="District" value={district} onChangeText={setDistrict} placeholder="New Cairo - El Lotus" /></View>
-          </View>
+          <SelectField
+            label="City / Governorate"
+            icon="map-outline"
+            value={city}
+            options={cityOptions}
+            onSelect={handleSelectCity}
+            placeholder="Select City"
+            modalTitle="Select Governorate"
+          />
+          <SelectField
+            label="District / Compound"
+            icon="location-outline"
+            value={district}
+            options={districtOptions}
+            onSelect={(d) => {
+              setDistrict(d);
+              setResult(null);
+            }}
+            placeholder="Select District"
+            modalTitle="Select District or Compound"
+          />
 
           <Text style={s.label}>Property type</Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>
@@ -124,18 +166,28 @@ export default function ValuationScreen() {
           </View>
 
           <View style={[s.row, { marginTop: 14 }]}>
-            <View style={{ flex: 1 }}><Field label="Area m²" value={area} onChangeText={setArea} keyboardType="numeric" /></View>
-            <View style={{ flex: 1 }}><Field label="Beds" value={beds} onChangeText={setBeds} keyboardType="numeric" /></View>
-            <View style={{ flex: 1 }}><Field label="Baths" value={baths} onChangeText={setBaths} keyboardType="numeric" /></View>
+            <View style={{ flex: 1 }}>
+              <StepperField label="Beds" value={beds} min={0} max={30} onChange={setBeds} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <StepperField label="Baths" value={baths} min={0} max={30} onChange={setBaths} />
+            </View>
           </View>
 
-          <Field
-            label={listingType === 'rent' ? 'Asking monthly rent (EGP)' : 'Asking price (EGP)'}
-            value={askingPrice}
-            onChangeText={setAskingPrice}
-            keyboardType="numeric"
-            placeholder={listingType === 'rent' ? '30000' : '7500000'}
-          />
+          <View style={s.row}>
+            <View style={{ flex: 1 }}>
+              <Field label="Area (m²)" value={area} onChangeText={setArea} keyboardType="numeric" placeholder="180" />
+            </View>
+            <View style={{ flex: 1.5 }}>
+              <Field
+                label={listingType === 'rent' ? 'Asking rent (EGP)' : 'Asking price (EGP)'}
+                value={askingPrice}
+                onChangeText={setAskingPrice}
+                keyboardType="numeric"
+                placeholder={listingType === 'rent' ? '30000' : '7500000'}
+              />
+            </View>
+          </View>
 
           <Text style={s.label}>Amenities</Text>
           <View style={[s.row, { flexWrap: 'wrap' }]}>

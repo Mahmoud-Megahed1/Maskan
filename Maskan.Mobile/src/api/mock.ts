@@ -1,4 +1,5 @@
 import { Api } from './contract';
+import { FALLBACK_CITIES } from '../data/locations';
 import {
   Agent,
   AppNotification,
@@ -303,4 +304,5 @@ export const mockApi: Api = {
       n.isRead = true;
     });
   },
+  getLocations: async () => FALLBACK_CITIES,
 };
