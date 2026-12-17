@@ -22,6 +22,7 @@
       { "DistrictNameAr": "مدينتي", "DistrictNameEn": "Madinaty" },
       { "DistrictNameAr": "مدينة المستقبل (مستقبل سيتي)", "DistrictNameEn": "Mostakbal City" },
       { "DistrictNameAr": "مدينة الشروق", "DistrictNameEn": "El Shorouk City" },
+      { "DistrictNameAr": "مدينة بدر", "DistrictNameEn": "Badr City" },
       { "DistrictNameAr": "العاصمة الإدارية الجديدة - الحي السكني R3", "DistrictNameEn": "New Capital - R3" },
       { "DistrictNameAr": "العاصمة الإدارية الجديدة - الحي السكني R7", "DistrictNameEn": "New Capital - R7" },
       { "DistrictNameAr": "العاصمة الإدارية الجديدة - الحي السكني R8", "DistrictNameEn": "New Capital - R8" },
@@ -67,7 +68,19 @@
       { "DistrictNameAr": "سان ستيفانو وجليم", "DistrictNameEn": "San Stefano & Glim" },
       { "DistrictNameAr": "ميامي وسيدي بشر", "DistrictNameEn": "Miami & Sidi Bishr" },
       { "DistrictNameAr": "المنتزه والمعمورة", "DistrictNameEn": "Montazah & Mamoura" },
-      { "DistrictNameAr": "كينج مريوط", "DistrictNameEn": "King Mariout" }
+      { "DistrictNameAr": "كينج مريوط", "DistrictNameEn": "King Mariout" },
+      { "DistrictNameAr": "برج العرب الجديدة", "DistrictNameEn": "New Borg El Arab" }
+    ]
+  },
+  {
+    "CityNameAr": "القليوبية",
+    "CityNameEn": "Qalyubia",
+    "Districts": [
+      { "DistrictNameAr": "بنها", "DistrictNameEn": "Banha" },
+      { "DistrictNameAr": "مدينة العبور", "DistrictNameEn": "Obour City" },
+      { "DistrictNameAr": "مدينة العبور الجديدة", "DistrictNameEn": "New Obour City" },
+      { "DistrictNameAr": "شبرا الخيمة", "DistrictNameEn": "Shubra El Kheima" },
+      { "DistrictNameAr": "قليوب والقناطر الخيرية", "DistrictNameEn": "Qalyub & El Qanater" }
     ]
   },
   {
@@ -90,7 +103,8 @@
       { "DistrictNameAr": "منطقة سهل حشيش", "DistrictNameEn": "Sahl Hasheesh" },
       { "DistrictNameAr": "الغردقة - الممشى السياحي والكوثر", "DistrictNameEn": "Hurghada - Touristic Promenade" },
       { "DistrictNameAr": "خليج سوما باي ومكادي", "DistrictNameEn": "Soma Bay & Makadi" },
-      { "DistrictNameAr": "مدينة شرم الشيخ", "DistrictNameEn": "Sharm El Sheikh" }
+      { "DistrictNameAr": "مدينة شرم الشيخ", "DistrictNameEn": "Sharm El Sheikh" },
+      { "DistrictNameAr": "دهب ونويبع", "DistrictNameEn": "Dahab & Nuweiba" }
     ]
   },
   {
@@ -99,8 +113,168 @@
     "Districts": [
       { "DistrictNameAr": "مدينة دمياط الجديدة", "DistrictNameEn": "New Damietta City" },
       { "DistrictNameAr": "مدينة رأس البر", "DistrictNameEn": "Ras El Bar City" },
+      { "DistrictNameAr": "مدينة دمياط", "DistrictNameEn": "Damietta City" },
       { "DistrictNameAr": "مدينة المنصورة الجديدة", "DistrictNameEn": "New Mansoura City" },
-      { "DistrictNameAr": "المنصورة - منطقة المشاية والجامعة", "DistrictNameEn": "Mansoura - University Area" }
+      { "DistrictNameAr": "المنصورة - منطقة المشاية والجامعة", "DistrictNameEn": "Mansoura - University Area" },
+      { "DistrictNameAr": "طلخا وميت غمر", "DistrictNameEn": "Talkha & Mit Ghamr" }
+    ]
+  },
+  {
+    "CityNameAr": "الشرقية",
+    "CityNameEn": "Sharqia",
+    "Districts": [
+      { "DistrictNameAr": "الزقازيق", "DistrictNameEn": "Zagazig" },
+      { "DistrictNameAr": "مدينة العاشر من رمضان", "DistrictNameEn": "10th of Ramadan City" },
+      { "DistrictNameAr": "بلبيس ومنيا القمح", "DistrictNameEn": "Belbeis & Minya El Qamh" },
+      { "DistrictNameAr": "فاقوس", "DistrictNameEn": "Faqous" }
+    ]
+  },
+  {
+    "CityNameAr": "الغربية",
+    "CityNameEn": "Gharbia",
+    "Districts": [
+      { "DistrictNameAr": "طنطا", "DistrictNameEn": "Tanta" },
+      { "DistrictNameAr": "المحلة الكبرى", "DistrictNameEn": "El Mahalla El Kubra" },
+      { "DistrictNameAr": "كفر الزيات وزفتى", "DistrictNameEn": "Kafr El Zayat & Zefta" }
+    ]
+  },
+  {
+    "CityNameAr": "المنوفية",
+    "CityNameEn": "Monufia",
+    "Districts": [
+      { "DistrictNameAr": "شبين الكوم", "DistrictNameEn": "Shibin El Kom" },
+      { "DistrictNameAr": "مدينة السادات", "DistrictNameEn": "Sadat City" },
+      { "DistrictNameAr": "منوف وأشمون", "DistrictNameEn": "Menouf & Ashmoun" }
+    ]
+  },
+  {
+    "CityNameAr": "البحيرة",
+    "CityNameEn": "Beheira",
+    "Districts": [
+      { "DistrictNameAr": "دمنهور", "DistrictNameEn": "Damanhur" },
+      { "DistrictNameAr": "كفر الدوار", "DistrictNameEn": "Kafr El Dawwar" },
+      { "DistrictNameAr": "رشيد وإدكو", "DistrictNameEn": "Rashid & Edko" },
+      { "DistrictNameAr": "مدينة النوبارية الجديدة", "DistrictNameEn": "New Nubaria" }
+    ]
+  },
+  {
+    "CityNameAr": "كفر الشيخ",
+    "CityNameEn": "Kafr El Sheikh",
+    "Districts": [
+      { "DistrictNameAr": "مدينة كفر الشيخ", "DistrictNameEn": "Kafr El Sheikh City" },
+      { "DistrictNameAr": "دسوق", "DistrictNameEn": "Desouk" },
+      { "DistrictNameAr": "مصيف بلطيم", "DistrictNameEn": "Baltim" }
+    ]
+  },
+  {
+    "CityNameAr": "بورسعيد",
+    "CityNameEn": "Port Said",
+    "Districts": [
+      { "DistrictNameAr": "حي الشرق وبورفؤاد", "DistrictNameEn": "Al Sharq & Port Fouad" },
+      { "DistrictNameAr": "حي العرب والزهور", "DistrictNameEn": "Al Arab & Al Zohour" },
+      { "DistrictNameAr": "مدينة شرق بورسعيد الجديدة", "DistrictNameEn": "New Port Said" }
+    ]
+  },
+  {
+    "CityNameAr": "الإسماعيلية",
+    "CityNameEn": "Ismailia",
+    "Districts": [
+      { "DistrictNameAr": "مدينة الإسماعيلية", "DistrictNameEn": "Ismailia City" },
+      { "DistrictNameAr": "فايد", "DistrictNameEn": "Fayed" },
+      { "DistrictNameAr": "القنطرة غرب وشرق", "DistrictNameEn": "El Qantara" }
+    ]
+  },
+  {
+    "CityNameAr": "السويس",
+    "CityNameEn": "Suez",
+    "Districts": [
+      { "DistrictNameAr": "مدينة السويس", "DistrictNameEn": "Suez City" },
+      { "DistrictNameAr": "العين السخنة", "DistrictNameEn": "Ain Sokhna" },
+      { "DistrictNameAr": "الجلالة وعتاقة", "DistrictNameEn": "Galala & Ataqa" }
+    ]
+  },
+  {
+    "CityNameAr": "شمال سيناء",
+    "CityNameEn": "North Sinai",
+    "Districts": [
+      { "DistrictNameAr": "العريش", "DistrictNameEn": "El Arish" },
+      { "DistrictNameAr": "بئر العبد والشيخ زويد", "DistrictNameEn": "Bir El Abd" }
+    ]
+  },
+  {
+    "CityNameAr": "الفيوم",
+    "CityNameEn": "Fayoum",
+    "Districts": [
+      { "DistrictNameAr": "مدينة الفيوم", "DistrictNameEn": "Fayoum City" },
+      { "DistrictNameAr": "مدينة الفيوم الجديدة", "DistrictNameEn": "New Fayoum City" },
+      { "DistrictNameAr": "تونس وبحيرة قارون", "DistrictNameEn": "Tunis & Lake Qarun" }
+    ]
+  },
+  {
+    "CityNameAr": "بني سويف",
+    "CityNameEn": "Beni Suef",
+    "Districts": [
+      { "DistrictNameAr": "مدينة بني سويف", "DistrictNameEn": "Beni Suef City" },
+      { "DistrictNameAr": "مدينة بني سويف الجديدة", "DistrictNameEn": "New Beni Suef City" }
+    ]
+  },
+  {
+    "CityNameAr": "المنيا",
+    "CityNameEn": "Minya",
+    "Districts": [
+      { "DistrictNameAr": "مدينة المنيا", "DistrictNameEn": "Minya City" },
+      { "DistrictNameAr": "مدينة المنيا الجديدة", "DistrictNameEn": "New Minya City" },
+      { "DistrictNameAr": "ملوي وسمالوط", "DistrictNameEn": "Mallawi & Samalut" }
+    ]
+  },
+  {
+    "CityNameAr": "أسيوط",
+    "CityNameEn": "Assiut",
+    "Districts": [
+      { "DistrictNameAr": "مدينة أسيوط", "DistrictNameEn": "Assiut City" },
+      { "DistrictNameAr": "مدينة أسيوط الجديدة", "DistrictNameEn": "New Assiut City" }
+    ]
+  },
+  {
+    "CityNameAr": "سوهاج",
+    "CityNameEn": "Sohag",
+    "Districts": [
+      { "DistrictNameAr": "مدينة سوهاج", "DistrictNameEn": "Sohag City" },
+      { "DistrictNameAr": "مدينة سوهاج الجديدة", "DistrictNameEn": "New Sohag City" },
+      { "DistrictNameAr": "جرجا وأخميم", "DistrictNameEn": "Girga & Akhmim" }
+    ]
+  },
+  {
+    "CityNameAr": "قنا",
+    "CityNameEn": "Qena",
+    "Districts": [
+      { "DistrictNameAr": "مدينة قنا", "DistrictNameEn": "Qena City" },
+      { "DistrictNameAr": "مدينة قنا الجديدة", "DistrictNameEn": "New Qena City" },
+      { "DistrictNameAr": "نجع حمادي", "DistrictNameEn": "Nag Hammadi" }
+    ]
+  },
+  {
+    "CityNameAr": "الأقصر",
+    "CityNameEn": "Luxor",
+    "Districts": [
+      { "DistrictNameAr": "مدينة الأقصر", "DistrictNameEn": "Luxor City" },
+      { "DistrictNameAr": "مدينة طيبة الجديدة", "DistrictNameEn": "New Tiba City" }
+    ]
+  },
+  {
+    "CityNameAr": "أسوان",
+    "CityNameEn": "Aswan",
+    "Districts": [
+      { "DistrictNameAr": "مدينة أسوان", "DistrictNameEn": "Aswan City" },
+      { "DistrictNameAr": "مدينة أسوان الجديدة", "DistrictNameEn": "New Aswan City" }
+    ]
+  },
+  {
+    "CityNameAr": "الوادي الجديد",
+    "CityNameEn": "New Valley",
+    "Districts": [
+      { "DistrictNameAr": "الخارجة", "DistrictNameEn": "El Kharga" },
+      { "DistrictNameAr": "الداخلة والفرافرة", "DistrictNameEn": "El Dakhla & Farafra" }
     ]
   }
 ]

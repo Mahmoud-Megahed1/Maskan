@@ -1,5 +1,6 @@
 import { Alert, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { Property, SearchFilters } from './types';
 
 export const formatEGP = (n: number) => `${Math.round(n).toLocaleString('en-US')} EGP`;
@@ -64,4 +65,41 @@ export async function pickImages(multiple: boolean): Promise<string[]> {
   }
   if (res.canceled) return [];
   return res.assets.map((a) => a.uri);
+}
+
+/**
+ * Requests foreground location permission and returns current GPS coordinates.
+ * Handles permission denial or disabled GPS sensor gracefully without throwing.
+ */
+export async function getCurrentGpsCoords(): Promise<{ latitude: number; longitude: number } | null> {
+  try {
+    const servicesEnabled = await Location.hasServicesEnabledAsync();
+    if (!servicesEnabled) {
+      Alert.alert('GPS is turned off', 'Please enable Location (GPS) in your device settings to use your current location.');
+      return null;
+    }
+
+    const perm = await Location.requestForegroundPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Location permission needed', 'Allow location access to detect your current position on the map.');
+      return null;
+    }
+
+    try {
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      return { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+    } catch {
+      const last = await Location.getLastKnownPositionAsync();
+      if (last) {
+        return { latitude: last.coords.latitude, longitude: last.coords.longitude };
+      }
+      Alert.alert('Location unavailable', 'Could not lock onto your GPS signal. Try tapping on the map instead.');
+      return null;
+    }
+  } catch {
+    Alert.alert('Location unavailable', 'Could not read device GPS location.');
+    return null;
+  }
 }

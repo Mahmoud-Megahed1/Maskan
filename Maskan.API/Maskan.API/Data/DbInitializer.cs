@@ -83,17 +83,47 @@ namespace Maskan.API.Data
                 await context.SaveChangesAsync();
             }
 
-            if (!await context.Cities.AnyAsync())
+            var jsonPath = Path.Combine(AppContext.BaseDirectory, "Data", "Seeds", "egypt_cities_districts.json");
+            if (File.Exists(jsonPath))
             {
-                var jsonPath = Path.Combine(AppContext.BaseDirectory, "Data", "Seeds", "egypt_cities_districts.json");
-                if (File.Exists(jsonPath))
+                var jsonData = await File.ReadAllTextAsync(jsonPath);
+                var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                var seedCities = JsonSerializer.Deserialize<List<City>>(jsonData, options);
+                if (seedCities != null && seedCities.Any())
                 {
-                    var jsonData = await File.ReadAllTextAsync(jsonPath);
-                    var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                    var cities = JsonSerializer.Deserialize<List<City>>(jsonData, options);
-                    if (cities != null && cities.Any())
+                    var existingCities = await context.Cities.Include(c => c.Districts).ToListAsync();
+                    var changed = false;
+                    foreach (var seedCity in seedCities)
                     {
-                        await context.Cities.AddRangeAsync(cities);
+                        var existingCity = existingCities.FirstOrDefault(c =>
+                            c.CityNameEn.Equals(seedCity.CityNameEn, StringComparison.OrdinalIgnoreCase));
+
+                        if (existingCity == null)
+                        {
+                            context.Cities.Add(seedCity);
+                            changed = true;
+                        }
+                        else
+                        {
+                            foreach (var seedDistrict in seedCity.Districts)
+                            {
+                                var hasDistrict = existingCity.Districts.Any(d =>
+                                    d.DistrictNameEn.Equals(seedDistrict.DistrictNameEn, StringComparison.OrdinalIgnoreCase));
+                                if (!hasDistrict)
+                                {
+                                    existingCity.Districts.Add(new District
+                                    {
+                                        DistrictNameEn = seedDistrict.DistrictNameEn,
+                                        DistrictNameAr = seedDistrict.DistrictNameAr
+                                    });
+                                    changed = true;
+                                }
+                            }
+                        }
+                    }
+
+                    if (changed)
+                    {
                         await context.SaveChangesAsync();
                     }
                 }

@@ -26,7 +26,7 @@ import {
   PropertyType,
   ValuationResult,
 } from '../types';
-import { formatEGP, pickImages } from '../utils';
+import { formatEGP, getCurrentGpsCoords, pickImages } from '../utils';
 
 const CATEGORIES: { value: PropertyCategory; label: string }[] = [
   { value: 'residential', label: 'Residential' },
@@ -72,6 +72,7 @@ export default function AddListingScreen() {
   const [coords, setCoords] = useState(initialCoords);
   const [pinCustomized, setPinCustomized] = useState(isEdit);
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [amenities, setAmenities] = useState<string[]>(existing?.amenities ?? []);
   const [images, setImages] = useState<string[]>(existing?.images ?? []);
   const [aiResult, setAiResult] = useState<ValuationResult | null>(null);
@@ -307,7 +308,26 @@ export default function AddListingScreen() {
             ))}
           </View>
 
-          <Text style={[s.label, { marginTop: 14 }]}>Map Pin Location</Text>
+          <View style={s.photosHeader}>
+            <Text style={[s.label, { marginTop: 14 }]}>Map Pin Location</Text>
+            <TouchableOpacity
+              disabled={locating}
+              onPress={async () => {
+                setLocating(true);
+                try {
+                  const gps = await getCurrentGpsCoords();
+                  if (gps) {
+                    setCoords(gps);
+                    setPinCustomized(true);
+                  }
+                } finally {
+                  setLocating(false);
+                }
+              }}
+            >
+              <Text style={s.gpsLink}>{locating ? 'Getting GPS...' : 'Use Current GPS'}</Text>
+            </TouchableOpacity>
+          </View>
           <TouchableOpacity style={s.mapCard} activeOpacity={0.85} onPress={() => setMapPickerOpen(true)}>
             <View style={s.mapIcon}>
               <Ionicons name="location" size={22} color={colors.primary} />
@@ -315,7 +335,7 @@ export default function AddListingScreen() {
             <View style={{ flex: 1 }}>
               <Text style={s.mapCardTitle}>{pinCustomized ? 'Custom Pin Selected' : `Default Pin: ${district}`}</Text>
               <Text style={s.mapCardSub}>
-                {coords.latitude.toFixed(4)}, {coords.longitude.toFixed(4)} · Tap to adjust on map
+                {coords.latitude.toFixed(4)}, {coords.longitude.toFixed(4)} · Tap to pick on map or edit
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
@@ -415,6 +435,7 @@ const s = StyleSheet.create({
   },
   mapCardTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
   mapCardSub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  gpsLink: { fontSize: 13, fontWeight: '700', color: colors.primary, marginTop: 14 },
   thumb: { width: 76, height: 76, borderRadius: radius.md, backgroundColor: colors.surface },
   photosHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   clearAll: { fontSize: 13, fontWeight: '600', color: colors.danger },

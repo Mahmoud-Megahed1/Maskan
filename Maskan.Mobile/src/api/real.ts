@@ -2,7 +2,7 @@ import axios from 'axios';
 import { API_ORIGIN, BASE_URL } from '../config';
 import { useAuth } from '../store/auth';
 import { Agent, ChatSummary, CityOption, Property, User } from '../types';
-import { FALLBACK_CITIES } from '../data/locations';
+import { FALLBACK_CITIES, mergeLocationsWithFallback } from '../data/locations';
 import { Api } from './contract';
 
 export const http = axios.create({ baseURL: BASE_URL, timeout: 45000 });
@@ -153,7 +153,7 @@ export const realApi: Api = {
     try {
       const res = await http.get('/locations');
       if (Array.isArray(res.data) && res.data.length > 0) {
-        return res.data as CityOption[];
+        return mergeLocationsWithFallback(res.data as CityOption[]);
       }
     } catch {
       // Fallback gracefully if the hosted backend has not deployed /api/locations yet.

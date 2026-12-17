@@ -15,6 +15,12 @@
     "plugins": [
       "expo-secure-store",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Maskan uses your location to pin your property accurately on the map."
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Maskan needs access to your photos to upload images."

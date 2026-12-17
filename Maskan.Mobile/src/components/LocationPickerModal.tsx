@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { buildLeafletMapHtml } from '../assets/leafletMapHtml';
+import { getCurrentGpsCoords } from '../utils';
 import Button from './Button';
 import { colors, radius, shadow } from '../theme';
 
@@ -16,8 +17,8 @@ interface Props {
 }
 
 /**
- * Interactive Leaflet map modal allowing property owners to tap to drop a location pin
- * or enter exact latitude/longitude coordinates manually.
+ * Interactive Leaflet map modal allowing property owners to tap to drop a location pin,
+ * use the device's GPS sensor, or enter exact latitude/longitude coordinates manually.
  */
 export default function LocationPickerModal({ visible, latitude, longitude, onConfirm, onClose }: Props) {
   const webRef = useRef<WebView>(null);
@@ -26,6 +27,7 @@ export default function LocationPickerModal({ visible, latitude, longitude, onCo
   const [lngText, setLngText] = useState(String(longitude));
   const [mapMode, setMapMode] = useState<'streets' | 'satellite'>('streets');
   const [mapReady, setMapReady] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   const html = useMemo(
     () => buildLeafletMapHtml(latitude, longitude, 13, true),
@@ -49,6 +51,14 @@ export default function LocationPickerModal({ visible, latitude, longitude, onCo
     webRef.current?.injectJavaScript(`window.__maskanSetMode && window.__maskanSetMode(${JSON.stringify(mapMode)}); true;`);
   }, [mapReady, mapMode]);
 
+  const syncMapPin = (lat: number, lng: number, zoom = 15) => {
+    if (!mapReady) return;
+    const markerPayload = JSON.stringify([{ id: 'picked', latitude: lat, longitude: lng }]);
+    webRef.current?.injectJavaScript(
+      `window.__maskanUpdateMarkers && window.__maskanUpdateMarkers(${markerPayload}, "picked"); window.__maskanSetView && window.__maskanSetView(${lat}, ${lng}, ${zoom}); true;`,
+    );
+  };
+
   const applyManualCoords = (nextLatStr: string, nextLngStr: string) => {
     setLatText(nextLatStr);
     setLngText(nextLngStr);
@@ -56,12 +66,23 @@ export default function LocationPickerModal({ visible, latitude, longitude, onCo
     const nLng = Number(nextLngStr);
     if (Number.isFinite(nLat) && Number.isFinite(nLng) && nLat >= -90 && nLat <= 90 && nLng >= -180 && nLng <= 180) {
       setPicked({ latitude: nLat, longitude: nLng });
-      if (mapReady) {
-        const markerPayload = JSON.stringify([{ id: 'picked', latitude: nLat, longitude: nLng }]);
-        webRef.current?.injectJavaScript(
-          `window.__maskanUpdateMarkers && window.__maskanUpdateMarkers(${markerPayload}, "picked"); window.__maskanSetView && window.__maskanSetView(${nLat}, ${nLng}, 14); true;`,
-        );
+      syncMapPin(nLat, nLng, 14);
+    }
+  };
+
+  const handleUseGps = async () => {
+    if (locating) return;
+    setLocating(true);
+    try {
+      const gps = await getCurrentGpsCoords();
+      if (gps) {
+        setPicked(gps);
+        setLatText(gps.latitude.toFixed(6));
+        setLngText(gps.longitude.toFixed(6));
+        syncMapPin(gps.latitude, gps.longitude, 16);
       }
+    } finally {
+      setLocating(false);
     }
   };
 
@@ -86,7 +107,7 @@ export default function LocationPickerModal({ visible, latitude, longitude, onCo
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={s.title}>Pick Property Location</Text>
-            <Text style={s.sub}>Tap on the map or edit coordinates below</Text>
+            <Text style={s.sub}>Tap on map, use device GPS, or edit coordinates</Text>
           </View>
         </View>
 
@@ -118,11 +139,24 @@ export default function LocationPickerModal({ visible, latitude, longitude, onCo
           )}
 
           <TouchableOpacity
-            style={s.modeBtn}
+            style={[s.mapBtn, { bottom: 72 }]}
             accessibilityLabel="Toggle satellite map"
             onPress={() => setMapMode((m) => (m === 'streets' ? 'satellite' : 'streets'))}
           >
             <Ionicons name={mapMode === 'streets' ? 'earth' : 'map'} size={22} color={colors.primary} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[s.mapBtn, { bottom: 16 }]}
+            accessibilityLabel="Use my GPS location"
+            onPress={handleUseGps}
+            disabled={locating}
+          >
+            {locating ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Ionicons name="locate" size={22} color={colors.primary} />
+            )}
           </TouchableOpacity>
         </View>
 
@@ -169,10 +203,9 @@ const s = StyleSheet.create({
   },
   title: { fontSize: 17, fontWeight: '800', color: colors.text },
   sub: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  modeBtn: {
+  mapBtn: {
     position: 'absolute',
     right: 16,
-    bottom: 16,
     width: 44,
     height: 44,
     borderRadius: 22,

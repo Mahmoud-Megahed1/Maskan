@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +11,7 @@ import { api, errorMessage } from '../api';
 import { useToggleSave } from '../hooks';
 import { colors, radius, shadow } from '../theme';
 import { RootStackParamList } from '../navigation/types';
-import { priceLabel } from '../utils';
+import { getCurrentGpsCoords, priceLabel } from '../utils';
 import { buildLeafletMapHtml } from '../assets/leafletMapHtml';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Map'>;
@@ -39,6 +39,7 @@ export default function MapScreen({ route, navigation }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(focusId ?? null);
   const [mapMode, setMapMode] = useState<'streets' | 'satellite'>('streets');
   const [mapReady, setMapReady] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   const hasFocus = Boolean(focusCoords && hasValidCoords(focusCoords.latitude, focusCoords.longitude));
   const mapHtml = useMemo(
@@ -94,16 +95,28 @@ export default function MapScreen({ route, navigation }: Props) {
     );
   }, [mapReady, submitted, items]);
 
-  const recenter = () => {
-    if (!mapReady) return;
-    const target = selected
-      ? { lat: selected.latitude, lng: selected.longitude, zoom: 14 }
-      : items.length > 0
-        ? { lat: items[0].latitude, lng: items[0].longitude, zoom: 11 }
-        : { lat: CAIRO.latitude, lng: CAIRO.longitude, zoom: 10 };
-    webRef.current?.injectJavaScript(
-      `window.__maskanSetView && window.__maskanSetView(${target.lat}, ${target.lng}, ${target.zoom}); true;`,
-    );
+  const recenterToGps = async () => {
+    if (!mapReady || locating) return;
+    setLocating(true);
+    try {
+      const gps = await getCurrentGpsCoords();
+      if (gps) {
+        webRef.current?.injectJavaScript(
+          `window.__maskanSetView && window.__maskanSetView(${gps.latitude}, ${gps.longitude}, 14); true;`,
+        );
+      } else {
+        const target = selected
+          ? { lat: selected.latitude, lng: selected.longitude, zoom: 14 }
+          : items.length > 0
+            ? { lat: items[0].latitude, lng: items[0].longitude, zoom: 11 }
+            : { lat: CAIRO.latitude, lng: CAIRO.longitude, zoom: 10 };
+        webRef.current?.injectJavaScript(
+          `window.__maskanSetView && window.__maskanSetView(${target.lat}, ${target.lng}, ${target.zoom}); true;`,
+        );
+      }
+    } finally {
+      setLocating(false);
+    }
   };
 
   return (
@@ -177,8 +190,17 @@ export default function MapScreen({ route, navigation }: Props) {
           <Ionicons name={mapMode === 'streets' ? 'earth' : 'map'} size={22} color={colors.primary} />
         </TouchableOpacity>
 
-        <TouchableOpacity style={[s.locate, { bottom: selected ? 150 : 24 }]} onPress={recenter}>
-          <Ionicons name="locate" size={22} color={colors.primary} />
+        <TouchableOpacity
+          style={[s.locate, { bottom: selected ? 150 : 24 }]}
+          accessibilityLabel="Center map on my GPS location"
+          onPress={recenterToGps}
+          disabled={locating}
+        >
+          {locating ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Ionicons name="locate" size={22} color={colors.primary} />
+          )}
         </TouchableOpacity>
 
         {selected && (
