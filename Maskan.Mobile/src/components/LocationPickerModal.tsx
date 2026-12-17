@@ -1,11 +1,11 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { buildLeafletMapHtml } from '../assets/leafletMapHtml';
 import Button from './Button';
-import { colors, radius } from '../theme';
+import { colors, radius, shadow } from '../theme';
 
 interface Props {
   visible: boolean;
@@ -16,23 +16,66 @@ interface Props {
 }
 
 /**
- * Interactive Leaflet map modal allowing property owners to tap to drop a location pin.
+ * Interactive Leaflet map modal allowing property owners to tap to drop a location pin
+ * or enter exact latitude/longitude coordinates manually.
  */
 export default function LocationPickerModal({ visible, latitude, longitude, onConfirm, onClose }: Props) {
   const webRef = useRef<WebView>(null);
   const [picked, setPicked] = useState({ latitude, longitude });
+  const [latText, setLatText] = useState(String(latitude));
+  const [lngText, setLngText] = useState(String(longitude));
+  const [mapMode, setMapMode] = useState<'streets' | 'satellite'>('streets');
+  const [mapReady, setMapReady] = useState(false);
 
   const html = useMemo(
     () => buildLeafletMapHtml(latitude, longitude, 13, true),
+    // Rebuild map only when modal opens so tapping doesn't reload the WebView
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [visible],
   );
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (visible) {
       setPicked({ latitude, longitude });
+      setLatText(latitude.toFixed(6));
+      setLngText(longitude.toFixed(6));
+      setMapMode('streets');
+      setMapReady(false);
     }
   }, [visible, latitude, longitude]);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    webRef.current?.injectJavaScript(`window.__maskanSetMode && window.__maskanSetMode(${JSON.stringify(mapMode)}); true;`);
+  }, [mapReady, mapMode]);
+
+  const applyManualCoords = (nextLatStr: string, nextLngStr: string) => {
+    setLatText(nextLatStr);
+    setLngText(nextLngStr);
+    const nLat = Number(nextLatStr);
+    const nLng = Number(nextLngStr);
+    if (Number.isFinite(nLat) && Number.isFinite(nLng) && nLat >= -90 && nLat <= 90 && nLng >= -180 && nLng <= 180) {
+      setPicked({ latitude: nLat, longitude: nLng });
+      if (mapReady) {
+        const markerPayload = JSON.stringify([{ id: 'picked', latitude: nLat, longitude: nLng }]);
+        webRef.current?.injectJavaScript(
+          `window.__maskanUpdateMarkers && window.__maskanUpdateMarkers(${markerPayload}, "picked"); window.__maskanSetView && window.__maskanSetView(${nLat}, ${nLng}, 14); true;`,
+        );
+      }
+    }
+  };
+
+  const handleConfirm = () => {
+    const nLat = Number(latText);
+    const nLng = Number(lngText);
+    if (!Number.isFinite(nLat) || nLat < -90 || nLat > 90) {
+      return Alert.alert('Invalid latitude', 'Latitude must be between -90 and 90.');
+    }
+    if (!Number.isFinite(nLng) || nLng < -180 || nLng > 180) {
+      return Alert.alert('Invalid longitude', 'Longitude must be between -180 and 180.');
+    }
+    onConfirm({ latitude: nLat, longitude: nLng });
+  };
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -43,39 +86,71 @@ export default function LocationPickerModal({ visible, latitude, longitude, onCo
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
             <Text style={s.title}>Pick Property Location</Text>
-            <Text style={s.sub}>Tap anywhere on the map to place the pin</Text>
+            <Text style={s.sub}>Tap on the map or edit coordinates below</Text>
           </View>
         </View>
 
         <View style={{ flex: 1 }}>
-          <WebView
-            ref={webRef}
-            originWhitelist={['*']}
-            source={{ html }}
-            style={StyleSheet.absoluteFill}
-            javaScriptEnabled
-            domStorageEnabled
-            mixedContentMode="compatibility"
-            onMessage={(e) => {
-              try {
-                const msg = JSON.parse(e.nativeEvent.data) as { type?: string; latitude?: number; longitude?: number };
-                if (msg.type === 'pick' && typeof msg.latitude === 'number' && typeof msg.longitude === 'number') {
-                  setPicked({ latitude: msg.latitude, longitude: msg.longitude });
+          {visible && (
+            <WebView
+              ref={webRef}
+              originWhitelist={['*']}
+              source={{ html }}
+              style={StyleSheet.absoluteFill}
+              javaScriptEnabled
+              domStorageEnabled
+              mixedContentMode="compatibility"
+              onLoadEnd={() => setMapReady(true)}
+              onMessage={(e) => {
+                try {
+                  const msg = JSON.parse(e.nativeEvent.data) as { type?: string; latitude?: number; longitude?: number };
+                  if (msg.type === 'ready') {
+                    setMapReady(true);
+                  } else if (msg.type === 'pick' && typeof msg.latitude === 'number' && typeof msg.longitude === 'number') {
+                    setPicked({ latitude: msg.latitude, longitude: msg.longitude });
+                    setLatText(msg.latitude.toFixed(6));
+                    setLngText(msg.longitude.toFixed(6));
+                  }
+                } catch {
                 }
-              } catch {
-              }
-            }}
-          />
+              }}
+            />
+          )}
+
+          <TouchableOpacity
+            style={s.modeBtn}
+            accessibilityLabel="Toggle satellite map"
+            onPress={() => setMapMode((m) => (m === 'streets' ? 'satellite' : 'streets'))}
+          >
+            <Ionicons name={mapMode === 'streets' ? 'earth' : 'map'} size={22} color={colors.primary} />
+          </TouchableOpacity>
         </View>
 
         <View style={s.footer}>
-          <View style={s.coordsPill}>
-            <Ionicons name="location" size={16} color={colors.primary} />
-            <Text style={s.coordsText}>
-              {picked.latitude.toFixed(5)}, {picked.longitude.toFixed(5)}
-            </Text>
+          <View style={s.coordsRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={s.coordLabel}>Latitude</Text>
+              <TextInput
+                value={latText}
+                onChangeText={(t) => applyManualCoords(t, lngText)}
+                keyboardType="numbers-and-punctuation"
+                style={s.coordInput}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.coordLabel}>Longitude</Text>
+              <TextInput
+                value={lngText}
+                onChangeText={(t) => applyManualCoords(latText, t)}
+                keyboardType="numbers-and-punctuation"
+                style={s.coordInput}
+              />
+            </View>
           </View>
-          <Button title="Confirm Location" onPress={() => onConfirm(picked)} />
+          <Button
+            title={`Confirm (${picked.latitude.toFixed(4)}, ${picked.longitude.toFixed(4)})`}
+            onPress={handleConfirm}
+          />
         </View>
       </SafeAreaView>
     </Modal>
@@ -94,21 +169,35 @@ const s = StyleSheet.create({
   },
   title: { fontSize: 17, fontWeight: '800', color: colors.text },
   sub: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  modeBtn: {
+    position: 'absolute',
+    right: 16,
+    bottom: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.card,
+  },
   footer: {
     padding: 16,
-    gap: 10,
+    gap: 12,
     backgroundColor: colors.bg,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  coordsPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryLight,
+  coordsRow: { flexDirection: 'row', gap: 10 },
+  coordLabel: { fontSize: 12, fontWeight: '600', color: colors.muted, marginBottom: 4 },
+  coordInput: {
+    height: 42,
+    paddingHorizontal: 12,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    fontSize: 14,
+    color: colors.text,
   },
-  coordsText: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
 });
