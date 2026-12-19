@@ -10,13 +10,13 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0B7A3E"
+      "backgroundColor": "#113C2F"
     },
     "android": {
       "package": "com.maskan.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0B7A3E"
+        "backgroundColor": "#113C2F"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO"
