@@ -57,14 +57,12 @@ export default function PropertyDetailsScreen({ route, navigation }: Props) {
   if (error || !p) return <Screen><ErrorState message={errorMessage(error)} onRetry={() => refetch()} /></Screen>;
 
   const call = async () => {
-    const cleanPhone = p.agent.phone?.replace(/\s+/g, '');
+    const cleanPhone = (p.agent.phone ?? '').replace(/[^\d+]/g, '');
     if (!cleanPhone) return Alert.alert('No phone number available');
     try {
-      const supported = await Linking.canOpenURL(`tel:${cleanPhone}`);
-      if (!supported) return Alert.alert('Dialer unavailable', 'This device cannot place phone calls.');
       await Linking.openURL(`tel:${cleanPhone}`);
     } catch {
-      Alert.alert('Could not open dialer');
+      Alert.alert('Dialer unavailable', 'This device cannot place phone calls.');
     }
   };
 

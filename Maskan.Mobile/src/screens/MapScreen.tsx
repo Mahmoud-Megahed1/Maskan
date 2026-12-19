@@ -102,7 +102,7 @@ export default function MapScreen({ route, navigation }: Props) {
       const gps = await getCurrentGpsCoords();
       if (gps) {
         webRef.current?.injectJavaScript(
-          `window.__maskanSetView && window.__maskanSetView(${gps.latitude}, ${gps.longitude}, 14); true;`,
+          `window.__maskanSetUserLocation && window.__maskanSetUserLocation(${gps.latitude}, ${gps.longitude}); window.__maskanSetView && window.__maskanSetView(${gps.latitude}, ${gps.longitude}, 16); true;`,
         );
       } else {
         const target = selected
